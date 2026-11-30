@@ -23,6 +23,7 @@
   "build": {
     "appId": "net.qono.desktop",
     "productName": "Qono",
+    "copyright": "Copyright © Qono",
     "directories": {
       "output": "release"
     },
@@ -47,8 +48,11 @@
       "capture-math.js",
       "page-delivery.js",
       "screen-actions.js",
-      "windows-screen.js",
+      "windows-input.js",
       "assets/**/*"
+    ],
+    "asarUnpack": [
+      "**/*.node"
     ],
     "publish": {
       "provider": "github",
@@ -68,6 +72,7 @@
         "nsis"
       ],
       "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
       "artifactName": "Qono-Setup-${version}.exe"
     },
     "nsis": {
@@ -75,10 +80,13 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Qono",
+      "unicode": true,
+      "compression": "zlib",
       "include": "build/installer.nsh"
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "koffi": "^2.16.4"
   }
 }

@@ -2,8 +2,10 @@
 
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const { WINDOWS_SCREEN_SCRIPT, parseActionResult } = require("../windows-screen");
+const fs = require("node:fs");
+const path = require("node:path");
 const { assessAction, createPlatform, MAC_LIMIT } = require("../screen-actions");
+const { runWindowsCommand } = require("../windows-input");
 const {
   ACTIVATE_SHORTCUT,
   shortcutLabel,
@@ -97,13 +99,13 @@ assert.equal(assessAction({
   action: { type: "click", target: "point" },
 }).code, "bad-point");
 
-assert.equal(WINDOWS_SCREEN_SCRIPT.includes("SendInput"), true);
-assert.equal(WINDOWS_SCREEN_SCRIPT.includes("SetWindowsHookEx"), false);
-assert.equal(WINDOWS_SCREEN_SCRIPT.includes("IsPassword"), true);
-assert.match(WINDOWS_SCREEN_SCRIPT, /\\bpin\\b/);
-const parsed = parseActionResult("warning: old host\n{\"ok\":false,\"code\":\"refused-surface\",\"detail\":\"no\"}\n");
-assert.equal(parsed.code, "refused-surface");
-assert.equal(parseActionResult("no json"), null);
+const actionSource = fs.readFileSync(path.join(__dirname, "..", "screen-actions.js"), "utf8");
+const inputSource = fs.readFileSync(path.join(__dirname, "..", "windows-input.js"), "utf8");
+assert.equal(actionSource.includes("powershell"), false);
+assert.equal(inputSource.includes("powershell"), false);
+assert.equal(inputSource.includes("SetWindowsHookEx"), false);
+assert.equal(inputSource.includes("SendInput"), true);
+assert.equal(fs.existsSync(path.join(__dirname, "..", "windows-screen.js")), false);
 
 function deferredSpawn({ stdout = "", code = 0, error = null, onSpawn } = {}) {
   return (command, args) => {
@@ -166,10 +168,36 @@ function deferredSpawn({ stdout = "", code = 0, error = null, onSpawn } = {}) {
   const windows = createPlatform({
     platform: "win32",
     smoke: false,
-    spawnImpl: deferredSpawn({ stdout: "{\"ok\":true,\"code\":\"typed\",\"detail\":\"Typed into the other app.\"}\n" }),
+    windowsImpl(request) {
+      assert.equal(request.command, "type");
+      assert.equal(request.text, "hello");
+      return { ok: true, code: "typed", detail: "Typed into the other app." };
+    },
   });
   const typed = await windows.perform({ type: "type", text: "hello", self: ["1"], store: "target.txt" });
   assert.equal(typed.code, "typed");
+
+  const memory = { target: "" };
+  const calls = [];
+  const backend = {
+    getForegroundWindow() { return "42"; },
+    setForegroundWindow(hwnd) { calls.push(["focus", hwnd]); return true; },
+    clickAt(x, y) { calls.push(["click", x, y]); },
+    typeText(text) { calls.push(["type", text]); return text.length * 2; },
+    readFocus() { return { title: "Notepad", password: false, rect: { left: 10, top: 20, right: 30, bottom: 40 } }; },
+    saveTarget(_store, hwnd) { memory.target = hwnd; },
+    readTarget() { return memory.target; },
+  };
+  assert.equal(runWindowsCommand({ command: "remember", self: ["7"], store: "t" }, backend).code, "remembered");
+  assert.equal(memory.target, "42");
+  assert.equal(runWindowsCommand({ command: "click-point", x: 4, y: 5, self: ["7"] }, backend).code, "clicked");
+  assert.deepEqual(calls[0], ["click", 4, 5]);
+  memory.target = "42";
+  assert.equal(runWindowsCommand({ command: "type", text: "Hi", self: ["7"], store: "t" }, backend).code, "typed");
+  const locked = Object.assign({}, backend, { readFocus: () => ({ title: "Windows Security", password: false, rect: null }) });
+  assert.equal(runWindowsCommand({ command: "click-focused", self: ["7"], store: "t" }, locked).code, "refused-surface");
+  const secret = Object.assign({}, backend, { readFocus: () => ({ title: "Edit", password: true, rect: { left: 0, top: 0, right: 8, bottom: 8 } }) });
+  assert.equal(runWindowsCommand({ command: "type", text: "pw", self: ["7"], store: "t" }, secret).code, "refused-surface");
 
   const seen = [];
   class DataTransfer {

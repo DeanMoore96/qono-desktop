@@ -1,10 +1,6 @@
 "use strict";
 
 const { spawn } = require("node:child_process");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const { WINDOWS_SCREEN_SCRIPT, parseActionResult } = require("./windows-screen");
 
 const REFUSED_TITLE = /password|passcode|\bpin\b|credit card|user account control|windows security/i;
 
@@ -91,10 +87,6 @@ function windowsCommand(action) {
 async function runWindows(action, options) {
   const command = action.command || windowsCommand(action);
   if (!command) return fail("unsupported", "Qono cannot do that action.");
-  const spawnImpl = options.spawnImpl || spawn;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qono-act-"));
-  const scriptPath = path.join(dir, "qono-screen.ps1");
-  const inputPath = path.join(dir, "input.json");
   const request = {
     command,
     x: action.x,
@@ -103,26 +95,12 @@ async function runWindows(action, options) {
     self: action.self || [],
     store: action.store || "",
   };
+  if (typeof options.windowsImpl === "function") return options.windowsImpl(request);
+  const { runWindowsCommand, windowsBackend } = require("./windows-input");
   try {
-    fs.writeFileSync(scriptPath, WINDOWS_SCREEN_SCRIPT);
-    fs.writeFileSync(inputPath, JSON.stringify(request));
-    const run = await runProcess(
-      spawnImpl,
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath, "-InputPath", inputPath],
-      20000,
-    );
-    if (run.error) {
-      const missing = run.error.code === "ENOENT";
-      return fail(missing ? "input-unavailable" : "windows-error", missing
-        ? "PowerShell is not available, so Qono cannot click or type."
-        : "Qono could not control that window.");
-    }
-    const parsed = parseActionResult(run.stdout);
-    if (!parsed) return fail("windows-error", "Qono could not control that window.");
-    return parsed;
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    return runWindowsCommand(request, windowsBackend());
+  } catch (err) {
+    return fail("windows-error", "Qono could not control that window.");
   }
 }
 
@@ -198,6 +176,5 @@ module.exports = {
   REFUSED_TITLE,
   assessAction,
   createPlatform,
-  parseActionResult,
   windowsCommand,
 };
