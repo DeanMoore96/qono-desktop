@@ -1,7 +1,7 @@
 {
   "name": "qono-desktop",
   "productName": "Qono",
-  "version": "1.2.0",
+  "version": "1.2.2",
   "description": "Qono desktop app",
   "author": "Qono",
   "license": "UNLICENSED",
@@ -12,7 +12,7 @@
     "url": "https://github.com/DeanMoore96/qono-desktop.git"
   },
   "scripts": {
-    "test": "node scripts/test-menu.js && node scripts/test-share-hook.js && node scripts/test-consent.js && node scripts/test-routes.js && node scripts/test-account-guard.js",
+    "test": "node scripts/test-menu.js && node scripts/test-share-hook.js && node scripts/test-consent.js && node scripts/test-routes.js && node scripts/test-account-guard.js && node scripts/test-outside.js",
     "dist:mac": "electron-builder --mac dmg --publish never",
     "dist:win": "electron-builder --win nsis --publish never"
   },
@@ -23,6 +23,7 @@
   "build": {
     "appId": "net.qono.desktop",
     "productName": "Qono",
+    "copyright": "Copyright © Qono",
     "directories": {
       "output": "release"
     },
@@ -38,7 +39,20 @@
       "account-notice.html",
       "menu.js",
       "share-hook.js",
+      "outside-mode.js",
+      "outside.js",
+      "outside.html",
+      "outside-preload.js",
+      "crop.html",
+      "crop-preload.js",
+      "capture-math.js",
+      "page-delivery.js",
+      "screen-actions.js",
+      "windows-input.js",
       "assets/**/*"
+    ],
+    "asarUnpack": [
+      "**/*.node"
     ],
     "publish": {
       "provider": "github",
@@ -58,6 +72,8 @@
         "nsis"
       ],
       "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "compression": "normal",
       "artifactName": "Qono-Setup-${version}.exe"
     },
     "nsis": {
@@ -65,10 +81,12 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Qono",
+      "unicode": true,
       "include": "build/installer.nsh"
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "koffi": "^2.16.4"
   }
 }

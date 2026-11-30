@@ -86,11 +86,16 @@ const server = http.createServer((_req, res) => {
     assert.equal(ready.consentAccepted, false);
     assert.equal(ready.url, null);
     const html = fs.readFileSync(path.join(root, "consent.html"), "utf8");
-    assert.match(html, /only the window or screen you pick/);
-    assert.match(html, /system-wide control of your mouse or keyboard/);
+    assert.match(html, /system tray/);
+    assert.match(html, /crop tool/);
+    assert.match(html, /other apps/);
+    assert.match(html, /click and type/);
     assert.match(html, /AI-generated voice/);
     assert.match(html, /Base44/);
     assert.match(html, /connect button/);
+    assert.match(html, /until you agree/);
+    assert.doesNotMatch(html, /does not take system-wide control/);
+    assert.doesNotMatch(html, /does not read other windows/);
     fs.mkdirSync("/opt/cursor/artifacts", { recursive: true });
     const shot = await request(app, { cmd: "screenshot", path: "/opt/cursor/artifacts/qono-consent.png" });
     assert.equal(shot.ok, true);

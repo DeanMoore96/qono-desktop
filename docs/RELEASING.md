@@ -25,8 +25,9 @@ The installed app checks that release on startup
 and about every four hours, downloads in the background, installs on Quit, and
 can restart from the tray item "Restart to update".
 
-The build is unsigned. `publisherName` is intentionally absent from the publish
-config: electron-updater treats a missing publisher as "do not check
+The build is unsigned until code signing is configured. See
+[CODE-SIGNING.md](CODE-SIGNING.md). `publisherName` is intentionally absent from
+the publish config: electron-updater treats a missing publisher as "do not check
 Authenticode". Setting `publisherName` (or turning on code-signing verification)
 will make unsigned updates fail. Add it only when the installer is actually signed.
 

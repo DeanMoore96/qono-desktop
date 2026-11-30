@@ -9,12 +9,17 @@ const {
   Menu,
   nativeImage,
   desktopCapturer,
+  screen,
+  globalShortcut,
   session,
   shell,
   ipcMain,
 } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const { HIDDEN_ARG, buildMenuTemplate, loginItemOptions } = require("./menu");
+const { trayTooltip } = require("./outside-mode");
+const { buildDeliveryScript } = require("./page-delivery");
+const { createOutside } = require("./outside");
 const { SHARE_PREFIX, shareHookSource, parseSharePayload } = require("./share-hook");
 const { hasValidConsent, writeConsent, clearConsent } = require("./consent-store");
 const { parseQonoLink, findQonoLink, classifyLink } = require("./routes");
@@ -54,6 +59,8 @@ let allowMainClose = false;
 let loadIntent = "start";
 let fellBack = false;
 let tray = null;
+let outsideController = null;
+let captureReady = false;
 let trayAvailable = false;
 let windowConcealed = false;
 let isQuitting = false;
@@ -124,9 +131,11 @@ function iconFileFor(sharing) {
 }
 
 function tooltipFor() {
-  let tip = shareActive ? "Qono: screen sharing on" : "Qono";
-  if (updateReady) tip += " — update ready";
-  return tip.slice(0, 127);
+  return trayTooltip({
+    shareActive,
+    outsideActive: outsideController ? outsideController.isActive() : false,
+    updateReady,
+  });
 }
 
 function applyTrayState() {
@@ -177,6 +186,9 @@ function rebuildTrayMenu() {
     openAtLogin: readOpenAtLogin(),
     updateReady,
     onOpen: () => showMainWindow(),
+    outsideActive: outsideController ? outsideController.isActive() : false,
+    onActivate: () => outsideController && outsideController.activate(),
+    onDeactivate: () => outsideController && outsideController.deactivate(),
     onPrivacy: () => showConsent({ review: consentAccepted() }),
     onManageAccount: () => openAccountInBrowser(),
     onQuit: () => beginQuit({ hard: false }),
@@ -197,9 +209,11 @@ function createTray() {
   tray.setToolTip("Qono");
   currentTooltip = "Qono";
   rebuildTrayMenu();
-  const show = () => showMainWindow();
-  tray.on("click", show);
-  tray.on("double-click", show);
+  tray.on("click", () => {
+    if (outsideController) outsideController.activate();
+    else showMainWindow();
+  });
+  tray.on("double-click", () => showMainWindow());
   log("info", "tray-ready");
 }
 
@@ -436,7 +450,7 @@ function showConsent({ review }) {
   }
   consentWindow = new BrowserWindow({
     width: 760,
-    height: 820,
+    height: 900,
     show: false,
     title: "Qono",
     backgroundColor: "#07070b",
@@ -519,8 +533,10 @@ function handleQonoLink(raw) {
   openRemote(appUrl(route.path), "deep").catch((err) => log("error", "openRemote", err));
 }
 
-function acceptConsent() {
+async function acceptConsent() {
   writeConsent(consentDir());
+  await ensureCaptureReady();
+  if (outsideController) outsideController.grant();
   const route = pendingRoute;
   pendingRoute = null;
   if (consentWindow && !consentWindow.isDestroyed()) consentWindow.close();
@@ -529,6 +545,7 @@ function acceptConsent() {
 }
 
 function withdrawConsent() {
+  if (outsideController) outsideController.revoke();
   clearConsent(consentDir());
   pendingRoute = null;
   stopRemotePage();
@@ -667,12 +684,113 @@ function shouldStartHidden() {
   }
 }
 
+function whenPageReady(win) {
+  if (!win || win.isDestroyed() || !win.webContents.isLoading()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 15000);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    win.webContents.once("did-finish-load", done);
+    win.webContents.once("did-fail-load", done);
+  });
+}
+
+function loadAndWait(win, url) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("load timeout"));
+    }, 15000);
+    const onLoad = () => {
+      cleanup();
+      resolve();
+    };
+    const onFail = (_event, code, description, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return;
+      cleanup();
+      reject(new Error(`${code} ${description}`));
+    };
+    function cleanup() {
+      clearTimeout(timer);
+      win.webContents.removeListener("did-finish-load", onLoad);
+      win.webContents.removeListener("did-fail-load", onFail);
+    }
+    win.webContents.on("did-finish-load", onLoad);
+    win.webContents.on("did-fail-load", onFail);
+    win.loadURL(url);
+  });
+}
+
+async function runDelivery(win, script) {
+  await whenPageReady(win);
+  try {
+    return await win.webContents.executeJavaScript(script, true);
+  } catch (err) {
+    log("warn", "delivery inject failed", err);
+    return { ok: false, code: "inject-failed" };
+  }
+}
+
+async function ensureMainPage() {
+  if (!consentAccepted()) return null;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    await createWindow({ show: false, url: startUrl(), intent: "start" });
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return null;
+  await whenPageReady(mainWindow);
+  return mainWindow;
+}
+
+async function deliverToPage(payload) {
+  if (!consentAccepted()) {
+    return { ok: false, code: "consent-required", detail: "Agree before Qono can send a capture." };
+  }
+  const win = await ensureMainPage();
+  if (!win) return { ok: false, code: "no-window", detail: "Open Qono, then try again." };
+  const script = buildDeliveryScript(payload);
+  let result = await runDelivery(win, script);
+  if (result && result.ok) return result;
+  let pathname = "";
+  let current = "";
+  try {
+    current = win.webContents.getURL();
+    pathname = new URL(current).pathname;
+  } catch {
+    pathname = "";
+  }
+  const onWorkspace = pathname === "/workspace" || pathname.startsWith("/workspace/");
+  if (isAppPage(current) && !onWorkspace) {
+    try {
+      await loadAndWait(win, appUrl("/workspace"));
+      result = await runDelivery(win, script);
+    } catch (err) {
+      log("warn", "workspace delivery failed", err);
+    }
+  }
+  if (result && result.ok) return result;
+  return {
+    ok: false,
+    code: (result && result.code) || "no-target",
+    detail: "Qono could not find the screenshot box. Open the workspace and connect a model, then try again.",
+  };
+}
+
+async function ensureCaptureReady() {
+  if (!consentAccepted() || captureReady) return;
+  setupDisplayMedia();
+  await installShareExtension();
+  captureReady = true;
+}
+
 function beginQuit({ hard }) {
   if (hard) {
     hardQuit = true;
     autoUpdater.autoInstallOnAppQuit = false;
   }
   isQuitting = true;
+  if (outsideController) outsideController.revoke();
   log("info", hard ? "quit-hard" : "quit");
   app.quit();
 }
@@ -711,6 +829,9 @@ function snapshot() {
     url: mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.getURL() : null,
     consentAccepted: consentAccepted(),
     consentVisible: !!(consentWindow && !consentWindow.isDestroyed() && consentWindow.isVisible()),
+    outsideActive: outsideController ? outsideController.isActive() : false,
+    outsideVisible: outsideController ? outsideController.isVisible() : false,
+    shortcutRegistered: outsideController ? outsideController.shortcutRegistered() : false,
     hooked: shareHookMode,
     loadError,
     destroyed: !mainWindow || mainWindow.isDestroyed(),
@@ -757,9 +878,11 @@ function installSmokeHooks() {
     }
     if (msg.cmd === "screenshot") {
       try {
-        const target = consentWindow && !consentWindow.isDestroyed() && consentWindow.isVisible()
-          ? consentWindow
-          : mainWindow;
+        const outsideShot = msg.target === "outside" && outsideController ? outsideController.windowForShot() : null;
+        const target = outsideShot
+          || (consentWindow && !consentWindow.isDestroyed() && consentWindow.isVisible()
+            ? consentWindow
+            : mainWindow);
         const image = await target.webContents.capturePage();
         fs.writeFileSync(msg.path, image.toPNG());
         sendSmoke({ type: "screenshot", id: msg.id, ok: true });
@@ -785,6 +908,20 @@ function installSmokeHooks() {
     if (msg.cmd === "open-link") {
       handleQonoLink(msg.url);
       sendSmoke({ type: "status", id: msg.id, ...snapshot() });
+      return;
+    }
+    if (msg.cmd === "activate-outside" || msg.cmd === "deactivate-outside" || msg.cmd === "deliver-capture" || msg.cmd === "outside-action") {
+      let result = { ok: false, code: "unavailable", detail: "Outside mode is not ready." };
+      try {
+        if (!outsideController) throw new Error("outside controller missing");
+        if (msg.cmd === "activate-outside") result = await outsideController.activate();
+        else if (msg.cmd === "deactivate-outside") result = outsideController.deactivate();
+        else if (msg.cmd === "deliver-capture") result = await outsideController.sendCapture(msg.payload);
+        else result = await outsideController.perform(msg.action || {});
+      } catch (err) {
+        result = { ok: false, code: "failed", detail: err instanceof Error ? err.message : String(err) };
+      }
+      sendSmoke({ type: "status", id: msg.id, result, ...snapshot() });
       return;
     }
     if (msg.cmd === "eval") {
@@ -883,8 +1020,29 @@ async function start() {
   installSmokeHooks();
   registerConsentIpc();
   installUserAgent();
-  setupDisplayMedia();
-  await installShareExtension();
+  outsideController = createOutside({
+    BrowserWindow,
+    screen,
+    desktopCapturer,
+    globalShortcut,
+    ipcMain,
+    nativeImage,
+    platform: process.platform,
+    log,
+    consentAccepted,
+    showConsent: () => showConsent({ review: false }),
+    showMainWindow,
+    getMainWindow: () => mainWindow,
+    getConsentWindow: () => consentWindow,
+    isQuitting: () => isQuitting,
+    userDataDir: () => app.getPath("userData"),
+    deliverToPage,
+    onActiveChange: () => {
+      rebuildTrayMenu();
+      applyTrayState();
+    },
+  });
+  outsideController.attach();
   try {
     createTray();
   } catch (err) {
@@ -895,6 +1053,10 @@ async function start() {
   log("info", "start-url-constant", QONO_START_URL);
   const launchLink = pendingProtocolUrl || findQonoLink(process.argv);
   pendingProtocolUrl = null;
+  if (consentAccepted()) {
+    await ensureCaptureReady();
+    outsideController.grant();
+  }
   if (launchLink) {
     handleQonoLink(launchLink);
   } else if (consentAccepted()) {

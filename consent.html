@@ -7,15 +7,16 @@
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
-      html, body { margin: 0; height: 100%; background: #07070b; color: #f4f4f8; font-family: "Segoe UI", sans-serif; }
-      main { max-width: 680px; margin: 0 auto; padding: 36px 28px 28px; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #07070b; color: #f4f4f8; font-family: "Segoe UI", sans-serif; }
+      body { display: flex; flex-direction: column; }
+      main { flex: 1; min-height: 0; overflow: auto; max-width: 680px; width: 100%; margin: 0 auto; padding: 36px 28px 12px; }
       h1 { font-size: 32px; margin: 0 0 6px; letter-spacing: -0.03em; }
       .lede { margin: 0 0 22px; color: #b7b7c7; }
       h2 { font-size: 15px; margin: 18px 0 6px; }
       p, li { font-size: 14px; line-height: 1.45; color: #d7d7e2; }
       ul { margin: 0; padding-left: 18px; }
       .voice { margin-top: 16px; padding: 12px 14px; border: 1px solid #3a3a4a; border-radius: 10px; background: #12121a; }
-      .actions { display: flex; gap: 12px; margin-top: 26px; }
+      .actions { display: flex; gap: 12px; flex: none; max-width: 680px; width: 100%; margin: 0 auto; padding: 14px 28px 22px; background: #07070b; border-top: 1px solid #2a2a38; }
       button { font: inherit; border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
       .primary { background: #3f3ad0; color: white; }
       .quiet { background: transparent; color: #d7d7e2; border: 1px solid #3a3a4a; }
@@ -27,27 +28,31 @@
   <body data-mode="first">
     <main>
       <h1>Before Qono starts</h1>
-      <p class="lede">Qono does not load, read the screen, or use the microphone until you agree.</p>
+      <p class="lede">Qono does not read the screen, capture a region, click or type in other apps, or use the microphone until you agree.</p>
+      <h2>Background running</h2>
+      <p>After you agree, Qono keeps running in the system tray when you close its window. It waits there until you click the tray icon or press Ctrl+Shift+Q (Command-Shift-Q on a Mac). Quit in the tray menu is what exits Qono. While it is only waiting, it does not read the screen or act in other apps.</p>
       <h2>Screen reading</h2>
-      <p>When you share, Qono can see only the window or screen you pick. It does not read other windows or screens on its own.</p>
-      <h2>Actions on screen</h2>
-      <p>Qono can take actions inside the Qono page, and only after you approve each action. It does not take system-wide control of your mouse or keyboard.</p>
+      <p>When you activate Qono, it can read what is on your screen, including other apps and windows, if you grant screen access. That includes a region you select with the crop tool, and a window you share from inside Qono. It does not read the screen before you agree, and it stops when you press Stop or quit.</p>
+      <h2>Region capture and what you drop</h2>
+      <p>You can drag an image or text onto Qono's on-screen target, or use Crop a region to select an area. That capture is passed into Qono and sent to the AI model you connected, the same way a screenshot you upload in Qono is sent. Qono does not take files unless you drop them or select a region.</p>
+      <h2>Actions in other apps</h2>
+      <p>While Qono is active, a visible indicator stays on screen. Qono can click and type in other apps and windows. It does this only after you agree, and only while that indicator is showing. You can stop it from the indicator, the tray menu, or the shortcut. It will not click or type in a password, payment, or system security window.</p>
       <h2>Voice and microphone</h2>
       <p>Voice commands use your microphone when you turn them on. Qono uses OpenAI API voices. The voice is an AI-generated voice, not a human. Qono does not claim that OpenAI endorses this app.</p>
       <h2>Data, and where it goes</h2>
       <ul>
-        <li>Screen frames and text from what you share are sent to the AI model you connect.</li>
+        <li>Screen images, region captures, text you drop, and text from a window you share are sent to Qono's service and to the AI model you connect.</li>
         <li>Qono's own service runs on its servers on Base44.</li>
-        <li>ChatGPT, Claude, and any other model connect only if you use that model's connect button in the app. You can disconnect a model from inside Qono.</li>
+        <li>ChatGPT, Claude, and any other model connect only if you use that model's connect button in the app. Qono never connects a model on its own. You can disconnect a model from inside Qono.</li>
       </ul>
       <p class="voice">Nothing above starts until you choose Agree.</p>
-      <div class="actions">
-        <button class="primary first-only" id="agree" type="button">Agree</button>
-        <button class="quiet first-only" id="quit" type="button">Quit</button>
-        <button class="danger review-only" id="withdraw" type="button">Withdraw consent</button>
-        <button class="quiet review-only" id="close" type="button">Close</button>
-      </div>
     </main>
+    <div class="actions">
+      <button class="primary first-only" id="agree" type="button">Agree</button>
+      <button class="quiet first-only" id="quit" type="button">Quit</button>
+      <button class="danger review-only" id="withdraw" type="button">Withdraw consent</button>
+      <button class="quiet review-only" id="close" type="button">Close</button>
+    </div>
     <script>
       const mode = new URLSearchParams(location.search).get("mode") === "review" ? "review" : "first";
       document.body.dataset.mode = mode;

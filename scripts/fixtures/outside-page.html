@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Qono</title>
+  </head>
+  <body>
+    <p>or a screenshot</p>
+    <input type="file" accept="image/*" aria-label="Upload a screenshot of your screen" />
+    <form>
+      <input aria-label="Ask Qono" />
+      <button type="submit" aria-label="Send">Send</button>
+    </form>
+    <script>
+      window.__got = [];
+      window.ticks = 0;
+      setInterval(() => { window.ticks += 1; }, 200);
+      document.querySelector("input[type=file]").addEventListener("change", (event) => {
+        const file = event.target.files && event.target.files[0];
+        window.__got.push({ kind: "image", name: file && file.name, type: file && file.type, size: file && file.size });
+      });
+      document.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        window.__got.push({ kind: "text", text: document.querySelector("[aria-label='Ask Qono']").value });
+      });
+    </script>
+  </body>
+</html>
