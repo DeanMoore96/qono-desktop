@@ -6,7 +6,10 @@ function buildMenuTemplate({
   platform,
   openAtLogin,
   updateReady,
+  outsideActive,
   onOpen,
+  onActivate,
+  onDeactivate,
   onPrivacy,
   onManageAccount,
   onQuit,
@@ -16,6 +19,10 @@ function buildMenuTemplate({
 }) {
   const template = [
     { label: "Open Qono", click: onOpen },
+    {
+      label: outsideActive ? "Stop acting on screen" : "Activate Qono",
+      click: () => (outsideActive ? onDeactivate && onDeactivate() : onActivate && onActivate()),
+    },
     { label: "Privacy & consent…", click: onPrivacy },
     { label: "Manage account on qono.net…", click: onManageAccount },
     { type: "separator" },

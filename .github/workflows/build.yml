@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - cursor/windows-tray-autoupdate-4164
+      - cursor/issue-4-outside-window-10ea
       - "release/**"
     tags:
       - "v*.*.*"

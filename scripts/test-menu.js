@@ -20,6 +20,7 @@ function labels(options) {
 
 assert.deepEqual(labels({ platform: "win32", openAtLogin: false, updateReady: false }), [
   "Open Qono",
+  "Activate Qono",
   "Privacy & consent…",
   "Manage account on qono.net…",
   "Start with Windows",
@@ -27,8 +28,9 @@ assert.deepEqual(labels({ platform: "win32", openAtLogin: false, updateReady: fa
   "Quit",
 ]);
 
-assert.deepEqual(labels({ platform: "win32", openAtLogin: true, updateReady: true }), [
+assert.deepEqual(labels({ platform: "win32", openAtLogin: true, updateReady: true, outsideActive: true }), [
   "Open Qono",
+  "Stop acting on screen",
   "Privacy & consent…",
   "Manage account on qono.net…",
   "Start with Windows",
@@ -54,6 +56,7 @@ assert.equal(startup.checked, true);
 
 assert.deepEqual(labels({ platform: "darwin", openAtLogin: false, updateReady: true }), [
   "Open Qono",
+  "Activate Qono",
   "Privacy & consent…",
   "Manage account on qono.net…",
   "Start at Login",
@@ -62,6 +65,7 @@ assert.deepEqual(labels({ platform: "darwin", openAtLogin: false, updateReady: t
 
 assert.deepEqual(labels({ platform: "linux", openAtLogin: false, updateReady: true }), [
   "Open Qono",
+  "Activate Qono",
   "Privacy & consent…",
   "Manage account on qono.net…",
   "Quit",
@@ -94,6 +98,29 @@ assert.deepEqual(
 );
 
 assert.equal(loginItemOptions({ platform: "darwin", isPackaged: true, execPath: "/App", appPath: "/App", openAtLogin: true }).openAsHidden, true);
+
+let activated = 0;
+let stopped = 0;
+const activeItem = buildMenuTemplate({
+  platform: "win32",
+  openAtLogin: false,
+  updateReady: false,
+  outsideActive: false,
+  onActivate() { activated += 1; },
+  onDeactivate() { stopped += 1; },
+}).find((entry) => entry.label === "Activate Qono");
+activeItem.click();
+assert.equal(activated, 1);
+assert.equal(stopped, 0);
+buildMenuTemplate({
+  platform: "win32",
+  openAtLogin: false,
+  updateReady: false,
+  outsideActive: true,
+  onActivate() { activated += 1; },
+  onDeactivate() { stopped += 1; },
+}).find((entry) => entry.label === "Stop acting on screen").click();
+assert.equal(stopped, 1);
 
 let toggled = null;
 const item = { checked: false };

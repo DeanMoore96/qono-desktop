@@ -12,7 +12,7 @@
     "url": "https://github.com/DeanMoore96/qono-desktop.git"
   },
   "scripts": {
-    "test": "node scripts/test-menu.js && node scripts/test-share-hook.js && node scripts/test-consent.js && node scripts/test-routes.js && node scripts/test-account-guard.js",
+    "test": "node scripts/test-menu.js && node scripts/test-share-hook.js && node scripts/test-consent.js && node scripts/test-routes.js && node scripts/test-account-guard.js && node scripts/test-outside.js",
     "dist:mac": "electron-builder --mac dmg --publish never",
     "dist:win": "electron-builder --win nsis --publish never"
   },
@@ -38,6 +38,16 @@
       "account-notice.html",
       "menu.js",
       "share-hook.js",
+      "outside-mode.js",
+      "outside.js",
+      "outside.html",
+      "outside-preload.js",
+      "crop.html",
+      "crop-preload.js",
+      "capture-math.js",
+      "page-delivery.js",
+      "screen-actions.js",
+      "windows-screen.js",
       "assets/**/*"
     ],
     "publish": {

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Qono is selecting a region</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #07070b; color: #f4f4f8; font-family: "Segoe UI", sans-serif; }
+      body { display: flex; flex-direction: column; height: 100%; }
+      header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #12121a; }
+      h1 { font-size: 14px; margin: 0; }
+      p { margin: 0; color: #b7b7c7; font-size: 12px; }
+      .actions { margin-left: auto; display: flex; gap: 8px; }
+      button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; background: #2a2a38; color: white; }
+      button.primary { background: #3f3ad0; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      .stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 8px; }
+      .frame { position: relative; max-width: 100%; max-height: 100%; }
+      img { display: block; max-width: 100%; max-height: calc(100vh - 64px); cursor: crosshair; user-select: none; -webkit-user-drag: none; }
+      .shade { position: absolute; border: 2px solid #ff4d6d; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Qono is selecting a region</h1>
+        <p>Drag around the area. Send it to Qono, or click that spot in the other app.</p>
+      </div>
+      <div class="actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button id="click" type="button" disabled>Click this spot</button>
+        <button class="primary" id="send" type="button" disabled>Send to Qono</button>
+      </div>
+    </header>
+    <div class="stage">
+      <div class="frame" id="frame">
+        <img id="shot" alt="Screen to crop" />
+      </div>
+    </div>
+    <script>
+      const img = document.getElementById("shot");
+      const frame = document.getElementById("frame");
+      const send = document.getElementById("send");
+      const click = document.getElementById("click");
+      let shade = null;
+      let start = null;
+      let current = null;
+      let locked = null;
+      let dragging = false;
+
+      function point(event) {
+        const box = img.getBoundingClientRect();
+        return {
+          x: Math.min(Math.max(event.clientX - box.left, 0), box.width),
+          y: Math.min(Math.max(event.clientY - box.top, 0), box.height),
+        };
+      }
+
+      function rectFrom(a, b) {
+        if (!a || !b) return null;
+        const x = Math.min(a.x, b.x);
+        const y = Math.min(a.y, b.y);
+        const width = Math.abs(b.x - a.x);
+        const height = Math.abs(b.y - a.y);
+        if (width < 8 || height < 8) return null;
+        const box = img.getBoundingClientRect();
+        return { x, y, width, height, renderedWidth: box.width, renderedHeight: box.height };
+      }
+
+      function selection() {
+        if (dragging) return rectFrom(start, current);
+        return locked;
+      }
+
+      function paint() {
+        const rect = selection();
+        send.disabled = !rect;
+        click.disabled = !rect;
+        if (!rect) {
+          if (shade) shade.remove();
+          shade = null;
+          return;
+        }
+        if (!shade) {
+          shade = document.createElement("div");
+          shade.className = "shade";
+          frame.appendChild(shade);
+        }
+        shade.style.left = rect.x + "px";
+        shade.style.top = rect.y + "px";
+        shade.style.width = rect.width + "px";
+        shade.style.height = rect.height + "px";
+      }
+
+      img.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        img.setPointerCapture(event.pointerId);
+        dragging = true;
+        locked = null;
+        start = point(event);
+        current = start;
+        paint();
+      });
+      img.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        current = point(event);
+        paint();
+      });
+      img.addEventListener("pointerup", () => {
+        if (!dragging) return;
+        dragging = false;
+        locked = rectFrom(start, current);
+        paint();
+      });
+      img.addEventListener("pointercancel", () => {
+        dragging = false;
+        locked = null;
+        paint();
+      });
+
+      document.getElementById("cancel").addEventListener("click", () => window.qonoCrop.cancel());
+      document.getElementById("send").addEventListener("click", () => {
+        const rect = selection();
+        if (rect) window.qonoCrop.send(rect);
+      });
+      document.getElementById("click").addEventListener("click", () => {
+        const rect = selection();
+        if (rect) window.qonoCrop.click(rect);
+      });
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") window.qonoCrop.cancel();
+      });
+      window.qonoCrop.onImage((dataUrl) => { img.src = dataUrl; });
+    </script>
+  </body>
+</html>

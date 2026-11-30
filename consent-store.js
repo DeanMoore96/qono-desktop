@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 // Bump this when the disclosure text changes. Older acceptance no longer counts.
-const CONSENT_VERSION = "1.2.0-1";
+// 1.2.0-2 adds background tray running, screen reading outside the Qono window,
+// region capture, and clicking or typing in other apps.
+const CONSENT_VERSION = "1.2.0-2";
 
 function consentFile(dir) {
   return path.join(dir, "consent.json");

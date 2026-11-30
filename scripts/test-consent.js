@@ -17,6 +17,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qono-consent-"));
 assert.equal(hasValidConsent(dir), false);
 assert.equal(readConsent(dir), null);
 
+assert.equal(CONSENT_VERSION, "1.2.0-2");
+assert.notEqual(CONSENT_VERSION, "1.2.0-1");
+
 const record = writeConsent(dir, new Date("2026-11-15T12:00:00.000Z"));
 assert.equal(record.version, CONSENT_VERSION);
 assert.equal(record.acceptedAt, "2026-11-15T12:00:00.000Z");
