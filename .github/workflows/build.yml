@@ -134,7 +134,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build-windows, build-mac]
+    # Mac is not required. GitHub ticket 4997291 cancels build-mac, and that
+    # must not block the Windows release.
+    needs: [build-windows]
     # Never on a branch push, including release/**.
     # A release is created only from a vX.Y.Z tag, or from a manual dispatch
     # with the release input turned on.
@@ -167,7 +169,10 @@ jobs:
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: Qono ${{ steps.version.outputs.version }}
-          body: Qono desktop installers. Windows builds include latest.yml and the blockmap for auto-update.
+          body: |
+            Qono desktop installers. Windows builds include latest.yml and the blockmap for auto-update.
+            The Windows installer is unsigned. Defender or SmartScreen may warn until it is signed. See docs/CODE-SIGNING.md. No self-signed certificate is used.
+            The Mac installer is omitted while GitHub-hosted macOS builds are blocked (support ticket 4997291).
           files: |
             dist/Qono-Setup-*.exe
             dist/Qono-Setup.exe

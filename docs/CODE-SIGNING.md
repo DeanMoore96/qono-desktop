@@ -102,7 +102,7 @@ These items are not done, and this change does not invent them:
   existing GitHub Releases page and at <https://qono.net>. The project must
   already be released in the form you want signed.
 - **A short public description** of what Qono is, who it is for, and that the
-  Windows download is an NSIS `.exe` (`Qono-Setup-1.2.0.exe`) plus the
+  Windows download is an NSIS `.exe` (`Qono-Setup-<version>.exe`, currently 1.2.2) plus the
   installed `Qono.exe`.
 
 ### Application steps
@@ -130,7 +130,7 @@ These items are not done, and this change does not invent them:
    - Create an artifact configuration whose slug you will store below. It must
      sign both executables in the uploaded artifact: `Qono-Setup-*.exe` (the
      installer) and `Qono.exe` (the app). Set the product-name metadata check
-     to `Qono` and the version to the `package.json` version (`1.2.0` for this
+     to `Qono` and the version to the `package.json` version (`1.2.2` for this
      branch). SignPath refuses files whose version resources do not match.
    - Create an API token for a user who is allowed to submit signing requests.
 7. In the GitHub repository settings, add:
@@ -177,15 +177,14 @@ Do this for every new installer that Defender flags, including this branch's
 artifact. Microsoft's form is free:
 <https://www.microsoft.com/en-us/wdsi/filesubmission>
 
-1. Download the exact `Qono-Setup-1.2.0.exe` from the Actions artifact. Do not
+1. Download the exact installer from that build's Actions artifact, for example `Qono-Setup-1.2.2.exe`. Do not
    rename it and do not re-zip it before you upload. If the artifact is a zip,
    upload the `.exe` inside it.
 2. Open the form and choose the Microsoft Defender Antivirus / software
    developer submission for a file you believe was detected incorrectly.
 3. Upload that `.exe`. If the installed `Qono.exe` was flagged after install,
    submit that file too, in its own submission.
-4. Company name: Qono. Product name: Qono. Version: `1.2.0` (the version in
-   `package.json`; do not bump it for a resubmission).
+4. Company name: Qono. Product name: Qono. Version: the `package.json` version of that build (`1.2.2` for the current release; do not bump it just to resubmit).
 5. Detection name: copy it from the Defender toast or from
    *Windows Security → Protection history*. If the toast did not keep it, say
    the file is an unsigned Qono NSIS installer and that the expected pattern
@@ -204,5 +203,5 @@ artifact. Microsoft's form is free:
 ## What this branch still uploads
 
 With no SignPath variables and no `WIN_CSC_LINK`, the Windows job uploads an
-unsigned `qono-windows` artifact: `Qono-Setup-1.2.0.exe`, its blockmap, and
+unsigned `qono-windows` artifact: `Qono-Setup-1.2.2.exe`, its blockmap, and
 `latest.yml`. That is expected. It is not a release.
