@@ -73,6 +73,7 @@
       ],
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "asInvoker",
+      "compression": "normal",
       "artifactName": "Qono-Setup-${version}.exe"
     },
     "nsis": {
@@ -81,7 +82,6 @@
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Qono",
       "unicode": true,
-      "compression": "zlib",
       "include": "build/installer.nsh"
     }
   },

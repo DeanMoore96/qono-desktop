@@ -28,8 +28,8 @@ this is the usual pattern rather than a quote from that scan.
 
 The build no longer writes or launches PowerShell, or any other script, to
 click or type. Those calls stay inside the Qono process. The installer uses
-normal NSIS settings (assisted install, per-user, zlib compression rather than
-maximum LZMA packing) and embeds the product name, version, description, and
+normal NSIS settings (assisted install, per-user, `compression: normal`,
+which uses zlib and not maximum solid packing) and embeds the product name, version, description, and
 icon. Login at startup is still only the existing Electron login item, and
 only after the user turns on "Start with Windows". None of that gives an
 unsigned file a reputation. A signature is what stops the false positive from
